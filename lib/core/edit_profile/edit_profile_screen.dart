@@ -1,7 +1,8 @@
-import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/material.dart';
 import 'package:nova_poshta_mail_tracker/core/edit_profile/widgets/avatar_picker_sheet.dart';
+import 'package:nova_poshta_mail_tracker/core/edit_profile/widgets/phone_editor_dialog.dart';
 import 'package:nova_poshta_mail_tracker/core/edit_profile/widgets/phone_numbers.dart';
+import 'package:nova_poshta_mail_tracker/core/providers/user_profile_provider.dart';
 import 'package:nova_poshta_mail_tracker/core/text_styles.dart';
 import 'package:nova_poshta_mail_tracker/core/utils/validators.dart';
 import 'package:nova_poshta_mail_tracker/core/widgets/nova_input.dart';
@@ -10,6 +11,8 @@ import 'package:nova_poshta_mail_tracker/core/widgets/profile_photo.dart';
 import 'package:nova_poshta_mail_tracker/core/widgets/saved_phone_card.dart';
 import 'package:nova_poshta_mail_tracker/data/auth/auth_exception.dart';
 import 'package:nova_poshta_mail_tracker/data/auth/auth_repository.dart';
+import 'package:nova_poshta_mail_tracker/data/models/saved_phone.dart';
+import 'package:provider/provider.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -20,44 +23,6 @@ class EditProfileScreen extends StatefulWidget {
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
-
-  List<SavedPhoneCard> _buildPhoneNumbers(BuildContext context) => [
-    SavedPhoneCard(
-      number: '+380 67 312 48 90',
-      label: 'Основний',
-      onEdit: () {
-        FirebaseCrashlytics.instance.recordError(
-          Exception('Тестова нефатальна помилка: редагування номера телефону'),
-          StackTrace.current,
-          reason: 'Редагування номера телефону "Основний"',
-        );
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            const SnackBar(
-              content: Text('Нефатальну помилку надіслано до Crashlytics'),
-              backgroundColor: Color(0xFF009B50),
-            ),
-          );
-      },
-      onDelete: () {
-        FirebaseCrashlytics.instance.log(
-          'Crashlytics: фатальний краш при спробі видалити номер',
-        );
-        FirebaseCrashlytics.instance.crash();
-      },
-    ),
-    SavedPhoneCard(
-      number: '+380 93 805 16 42',
-      label: 'Робочий',
-      onEdit: () {
-        // TODO: Edit the work phone number.
-      },
-      onDelete: () {
-        // TODO: Delete the work phone number.
-      },
-    ),
-  ];
 
   late final TextEditingController _nameController;
   late final TextEditingController _emailController;
@@ -89,10 +54,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   Future<void> _openAvatarPicker() async {
-    if (_isLoading) {
-      return;
-    }
-      
+    if (_isLoading) return;
+
     final result = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
@@ -113,6 +76,48 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
   }
 
+  Future<void> _handleAddPhone() async {
+    final result = await PhoneEditorDialog.show(
+      context,
+      mainColor: applicationMainColor,
+    );
+    if (result == null || !mounted) return;
+
+    await context.read<UserProfileProvider>().addPhone(
+      number: result.number,
+      label: result.label,
+    );
+  }
+
+  Future<void> _handleEditPhone(SavedPhone phone) async {
+    final result = await PhoneEditorDialog.show(
+      context,
+      initialNumber: phone.number,
+      initialLabel: phone.label,
+      mainColor: applicationMainColor,
+    );
+    if (result == null || !mounted) return;
+
+    await context.read<UserProfileProvider>().updatePhone(
+      id: phone.id,
+      number: result.number,
+      label: result.label,
+    );
+  }
+
+  Future<void> _handleDeletePhone(SavedPhone phone) async {
+    await context.read<UserProfileProvider>().deletePhone(phone.id);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Номер ${phone.number} видалено'),
+          backgroundColor: const Color(0xFF111827),
+        ),
+      );
+  }
+
   Future<void> _handleSaveChanges() async {
     if (_isLoading) return;
     FocusScope.of(context).unfocus();
@@ -126,9 +131,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     });
 
     try {
-      final repo = AuthRepository.instance;
-
-      await repo.updateProfile(
+      await context.read<UserProfileProvider>().updateProfile(
         displayName: _nameController.text,
         photoUrl: _selectedPhotoUrl ?? '',
       );
@@ -178,20 +181,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       ),
       child: Scaffold(
         backgroundColor: const Color(0xFFF6F7F9),
-
         appBar: AppBar(
           backgroundColor: Colors.white,
           surfaceTintColor: Colors.white,
           elevation: 0,
           centerTitle: false,
-
-          // Return button
           leading: IconButton(
             onPressed: () {
-              if (_isLoading) {
-                return;
-              }
-              // Return to profile screen.
+              if (_isLoading) return;
               Navigator.of(context).pop();
             },
             icon: const Icon(Icons.arrow_back_rounded, size: 20),
@@ -205,7 +202,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ),
           ),
         ),
-
         body: SafeArea(
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
@@ -269,9 +265,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         ),
                       ),
                       TextButton.icon(
-                        onPressed: () {
-                          // TODO: Add a phone number.
-                        },
+                        onPressed: _handleAddPhone,
                         style: TextButton.styleFrom(
                           foregroundColor: applicationMainColor,
                           padding: EdgeInsets.zero,
@@ -284,8 +278,21 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       ),
                     ],
                   ),
-                  PhoneNumbers(
-                    cards: _buildPhoneNumbers(context),
+                  Consumer<UserProfileProvider>(
+                    builder: (context, profileProvider, _) {
+                      final phones = profileProvider.savedPhones;
+                      final cards = phones
+                          .map(
+                            (phone) => SavedPhoneCard(
+                              number: phone.number,
+                              label: phone.label,
+                              onEdit: () => _handleEditPhone(phone),
+                              onDelete: () => _handleDeletePhone(phone),
+                            ),
+                          )
+                          .toList();
+                      return PhoneNumbers(cards: cards);
+                    },
                   ),
                   const SizedBox(height: 18),
 

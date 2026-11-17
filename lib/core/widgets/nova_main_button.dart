@@ -10,7 +10,7 @@ class NovaMainButton extends StatelessWidget {
   final EdgeInsetsGeometry? margin;
   final EdgeInsetsGeometry? padding;
   final String text;
-  final IconData icon;
+  final IconData? icon;
   final bool isLoading;
 
   const NovaMainButton({
@@ -18,13 +18,13 @@ class NovaMainButton extends StatelessWidget {
     required this.onPressed,
     required this.color,
     required this.fontSize,
-    required this.iconSize,
+    this.iconSize = 20.0,
     this.width = double.infinity,
     this.height = 52.0,
     this.margin,
     this.padding,
     required this.text,
-    required this.icon,
+    this.icon,
     this.isLoading = false,
   });
 
@@ -51,7 +51,7 @@ class NovaMainButton extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (isLoading)
+            if (isLoading) ...[
               const SizedBox(
                 width: 20,
                 height: 20,
@@ -59,10 +59,12 @@ class NovaMainButton extends StatelessWidget {
                   strokeWidth: 2.4,
                   color: Colors.white,
                 ),
-              )
-            else
+              ),
+              const SizedBox(width: 8),
+            ] else if (icon != null) ...[
               Icon(icon, size: iconSize, color: Colors.white),
-            const SizedBox(width: 8),
+              const SizedBox(width: 8),
+            ],
             Text(
               text,
               style: TextStyle(

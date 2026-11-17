@@ -4,8 +4,9 @@ import 'package:nova_poshta_mail_tracker/core/text_styles.dart';
 import 'package:nova_poshta_mail_tracker/core/utils/validators.dart';
 import 'package:nova_poshta_mail_tracker/core/widgets/nova_input.dart';
 import 'package:nova_poshta_mail_tracker/core/widgets/nova_main_button.dart';
+import 'package:nova_poshta_mail_tracker/core/providers/user_profile_provider.dart';
 import 'package:nova_poshta_mail_tracker/data/auth/auth_exception.dart';
-import 'package:nova_poshta_mail_tracker/data/auth/auth_repository.dart';
+import 'package:provider/provider.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -194,7 +195,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     });
 
     try {
-      await AuthRepository.instance.sendPasswordResetEmail(
+      await context.read<UserProfileProvider>().sendPasswordResetEmail(
         email: _emailController.text,
       );
 

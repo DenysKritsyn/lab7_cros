@@ -58,6 +58,32 @@ class Validators {
     return null;
   }
 
+  static final RegExp _ttnRegex = RegExp(r'^\d{14}$');
+  static final RegExp _phoneDigitsRegex = RegExp(r'^\+?\d{10,13}$');
+
+  static String? ttn(String? value) {
+    final trimmed = value?.trim() ?? '';
+    if (trimmed.isEmpty) {
+      return 'Введіть номер експрес-накладної (ТТН)';
+    }
+    if (!_ttnRegex.hasMatch(trimmed)) {
+      return 'Номер ТТН має містити рівно 14 цифр без пробілів';
+    }
+    return null;
+  }
+
+  static String? phoneNumber(String? value) {
+    final trimmed = value?.trim() ?? '';
+    if (trimmed.isEmpty) {
+      return 'Введіть номер телефону';
+    }
+    final compact = trimmed.replaceAll(RegExp(r'[\s\-\(\)]'), '');
+    if (!_phoneDigitsRegex.hasMatch(compact)) {
+      return 'Введіть коректний номер телефону (напр. +380 67 123 45 67)';
+    }
+    return null;
+  }
+
   static String? httpsUrl(String? value) {
     final trimmed = value?.trim() ?? '';
     if (trimmed.isEmpty) {

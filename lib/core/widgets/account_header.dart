@@ -1,7 +1,7 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:nova_poshta_mail_tracker/core/providers/user_profile_provider.dart';
 import 'package:nova_poshta_mail_tracker/core/widgets/app_branding.dart';
-import 'package:nova_poshta_mail_tracker/data/auth/auth_repository.dart';
+import 'package:provider/provider.dart';
 
 class AccountHeader extends StatelessWidget {
   final String title;
@@ -17,8 +17,6 @@ class AccountHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final authRepository = AuthRepository.instance;
-
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
       decoration: const BoxDecoration(
@@ -45,13 +43,12 @@ class AccountHeader extends StatelessWidget {
           ),
           const SizedBox(width: 16),
 
-          // Avatar synchronized with current user
-          StreamBuilder<User?>(
-            stream: authRepository.userChanges(),
-            builder: (context, _) {
-              final photoUrl = authRepository.photoUrl;
+          // Avatar synchronized with UserProfileProvider
+          Consumer<UserProfileProvider>(
+            builder: (context, profileProvider, _) {
+              final photoUrl = profileProvider.photoUrl;
               final hasPhoto = photoUrl != null && photoUrl.isNotEmpty;
-              final initials = authRepository.initials;
+              final initials = profileProvider.initials;
 
               return IconButton(
                 onPressed: onAccountPressed,

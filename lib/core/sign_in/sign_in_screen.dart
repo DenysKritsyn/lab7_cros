@@ -8,8 +8,9 @@ import 'package:nova_poshta_mail_tracker/core/widgets/account_option.dart';
 import 'package:nova_poshta_mail_tracker/core/widgets/app_branding.dart';
 import 'package:nova_poshta_mail_tracker/core/widgets/nova_input.dart';
 import 'package:nova_poshta_mail_tracker/core/widgets/nova_main_button.dart';
+import 'package:nova_poshta_mail_tracker/core/providers/user_profile_provider.dart';
 import 'package:nova_poshta_mail_tracker/data/auth/auth_exception.dart';
-import 'package:nova_poshta_mail_tracker/data/auth/auth_repository.dart';
+import 'package:provider/provider.dart';
 
 class SignInScreen extends StatefulWidget {
   const SignInScreen({super.key});
@@ -48,7 +49,7 @@ class _SignInScreenState extends State<SignInScreen> {
     });
 
     try {
-      await AuthRepository.instance.signIn(
+      await context.read<UserProfileProvider>().signIn(
         email: _emailController.text,
         password: _passwordController.text,
       );

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:nova_poshta_mail_tracker/core/widgets/account_header.dart';
-import 'package:nova_poshta_mail_tracker/core/widgets/account_bottom_navigation.dart';
-import 'package:nova_poshta_mail_tracker/core/profile/profile_screen.dart';
 import 'package:nova_poshta_mail_tracker/core/favorites/widgets/shipments_list.dart';
-import 'package:nova_poshta_mail_tracker/core/widgets/nova_main_button.dart';
+import 'package:nova_poshta_mail_tracker/core/profile/profile_screen.dart';
+import 'package:nova_poshta_mail_tracker/core/providers/shipments_provider.dart';
+import 'package:nova_poshta_mail_tracker/core/search/search_screen.dart';
+import 'package:nova_poshta_mail_tracker/core/widgets/account_bottom_navigation.dart';
+import 'package:nova_poshta_mail_tracker/core/widgets/account_header.dart';
+import 'package:provider/provider.dart';
 
 class FavoritesScreen extends StatelessWidget {
   const FavoritesScreen({super.key});
@@ -15,7 +17,6 @@ class FavoritesScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF6F7F9),
-
       body: SafeArea(
         child: Column(
           children: [
@@ -24,7 +25,6 @@ class FavoritesScreen extends StatelessWidget {
               title: 'Вибране',
               mainColor: applicationMainColor,
               onAccountPressed: () {
-                // Open ProfileScreen.
                 Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     settings: const RouteSettings(name: 'profile'),
@@ -34,36 +34,27 @@ class FavoritesScreen extends StatelessWidget {
               },
             ),
 
-            Row(children: [
-
-            // Shipments
             Expanded(
-              child: ShipmentsList(
-                shipments: const [],
-                mainColor: applicationMainColor,
+              child: Consumer<ShipmentsProvider>(
+                builder: (context, shipmentsProvider, _) {
+                  return ShipmentsList(
+                    shipments: shipmentsProvider.favoriteShipments,
+                    mainColor: applicationMainColor,
+                    onFindPressed: () {
+                      Navigator.of(context).pushReplacement(
+                        MaterialPageRoute<void>(
+                          settings: const RouteSettings(name: 'search'),
+                          builder: (_) => const SearchScreen(),
+                        ),
+                      );
+                    },
+                  );
+                },
               ),
             ),
-            const SizedBox(width: 12),
-
-            // Find button
-            NovaMainButton(
-              onPressed: (){},
-              text: 'Знайти',
-              fontSize: 13,
-              icon: Icons.add,
-              iconSize: 20,
-              color: applicationMainColor,
-              width: null,
-              height: 40,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              margin: const EdgeInsets.only(right: 16),
-            ),
-            ],)
           ],
         ),
       ),
-
-      // Bottom Navigation
       bottomNavigationBar: const AccountBottomNavigation(currentIndex: 0),
     );
   }

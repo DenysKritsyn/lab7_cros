@@ -1,4 +1,3 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:nova_poshta_mail_tracker/core/auth_gate.dart';
 import 'package:nova_poshta_mail_tracker/core/change_password/change_password_screen.dart';
@@ -6,12 +5,13 @@ import 'package:nova_poshta_mail_tracker/core/edit_profile/edit_profile_screen.d
 import 'package:nova_poshta_mail_tracker/core/profile/widgets/edit_profile_button.dart';
 import 'package:nova_poshta_mail_tracker/core/profile/widgets/profile_actions.dart';
 import 'package:nova_poshta_mail_tracker/core/profile/widgets/profile_avatar.dart';
+import 'package:nova_poshta_mail_tracker/core/providers/user_profile_provider.dart';
 import 'package:nova_poshta_mail_tracker/core/text_styles.dart';
 import 'package:nova_poshta_mail_tracker/core/widgets/account_bottom_navigation.dart';
 import 'package:nova_poshta_mail_tracker/core/widgets/account_header.dart';
 import 'package:nova_poshta_mail_tracker/core/widgets/saved_phone_card.dart';
 import 'package:nova_poshta_mail_tracker/data/auth/auth_exception.dart';
-import 'package:nova_poshta_mail_tracker/data/auth/auth_repository.dart';
+import 'package:provider/provider.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -21,11 +21,8 @@ class ProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final authRepository = AuthRepository.instance;
-
     return Scaffold(
       backgroundColor: const Color(0xFFF6F7F9),
-
       body: SafeArea(
         child: Column(
           children: [
@@ -37,13 +34,13 @@ class ProfileScreen extends StatelessWidget {
             ),
 
             Expanded(
-              child: StreamBuilder<User?>(
-                stream: authRepository.userChanges(),
-                builder: (context, _) {
-                  final displayName = authRepository.displayName;
-                  final email = authRepository.email;
-                  final initials = authRepository.initials;
-                  final photoUrl = authRepository.photoUrl;
+              child: Consumer<UserProfileProvider>(
+                builder: (context, profileProvider, _) {
+                  final displayName = profileProvider.displayName;
+                  final email = profileProvider.email;
+                  final initials = profileProvider.initials;
+                  final photoUrl = profileProvider.photoUrl;
+                  final savedPhones = profileProvider.savedPhones;
 
                   return SingleChildScrollView(
                     padding: const EdgeInsets.symmetric(
@@ -75,7 +72,6 @@ class ProfileScreen extends StatelessWidget {
                         Text(
                           email,
                           textAlign: TextAlign.center,
-
                           style: const FadeTextStyle(),
                         ),
                         const SizedBox(height: 12),
@@ -83,7 +79,6 @@ class ProfileScreen extends StatelessWidget {
                         // Edit Profile Button
                         EditProfileButton(
                           onPressed: () {
-                            // Open EditProfileScreen.
                             Navigator.of(context).push(
                               MaterialPageRoute<void>(
                                 settings: const RouteSettings(
@@ -102,15 +97,22 @@ class ProfileScreen extends StatelessWidget {
                           style: BoldFadeTextStyle(),
                         ),
                         const SizedBox(height: 8),
-                        const SavedPhoneCard(
-                          number: '+380 67 312 48 90',
-                          label: 'Основний',
-                        ),
-                        const SizedBox(height: 10),
-                        const SavedPhoneCard(
-                          number: '+380 93 805 16 42',
-                          label: 'Робочий',
-                        ),
+                        if (savedPhones.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 8),
+                            child: Text(
+                              'Немає збережених номерів телефону',
+                              style: FadeTextStyle(),
+                            ),
+                          )
+                        else
+                          for (int i = 0; i < savedPhones.length; i++) ...[
+                            if (i > 0) const SizedBox(height: 10),
+                            SavedPhoneCard(
+                              number: savedPhones[i].number,
+                              label: savedPhones[i].label,
+                            ),
+                          ],
                         const SizedBox(height: 18),
 
                         // Account Actions
@@ -138,8 +140,6 @@ class ProfileScreen extends StatelessWidget {
           ],
         ),
       ),
-
-      // Bottom Navigation
       bottomNavigationBar: const AccountBottomNavigation(currentIndex: 2),
     );
   }
@@ -184,7 +184,7 @@ class ProfileScreen extends StatelessWidget {
     if (confirmed != true || !context.mounted) return;
 
     try {
-      await AuthRepository.instance.signOut();
+      await context.read<UserProfileProvider>().signOut();
       if (!context.mounted) return;
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute<void>(

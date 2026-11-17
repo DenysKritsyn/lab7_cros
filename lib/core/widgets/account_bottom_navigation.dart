@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:nova_poshta_mail_tracker/core/favorites/favorites_screen.dart';
 import 'package:nova_poshta_mail_tracker/core/profile/profile_screen.dart';
+import 'package:nova_poshta_mail_tracker/core/search/search_screen.dart';
 
 class AccountBottomNavigation extends StatelessWidget {
   final int currentIndex;
@@ -22,17 +23,22 @@ class AccountBottomNavigation extends StatelessWidget {
           onTap: (index) {
             if (index == currentIndex) return;
 
+            final routeName = switch (index) {
+              0 => 'favorites',
+              1 => 'search',
+              2 => 'profile',
+              _ => 'favorites',
+            };
+
             Navigator.of(context).pushReplacement(
               MaterialPageRoute<void>(
-                settings: RouteSettings(
-                  name: index == 2 ? 'profile' : 'favorites',
-                ),
+                settings: RouteSettings(name: routeName),
                 builder: (context) {
                   switch (index) {
                     case 0:
                       return const FavoritesScreen();
                     case 1:
-                      // TODO: open search
+                      return const SearchScreen();
                     case 2:
                       return const ProfileScreen();
                     default:
