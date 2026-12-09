@@ -7,8 +7,6 @@ import 'package:nova_poshta_mail_tracker/data/auth/auth_repository.dart';
 import 'package:nova_poshta_mail_tracker/data/models/saved_phone.dart';
 import 'package:nova_poshta_mail_tracker/data/storage/local_storage_service.dart';
 
-/// ChangeNotifier provider that manages authentication state, user profile
-/// attributes, and saved phone numbers (Tasks 3.1, 3.2, 3.4).
 class UserProfileProvider extends ChangeNotifier {
   UserProfileProvider({
     AuthRepository? authRepository,
@@ -30,7 +28,8 @@ class UserProfileProvider extends ChangeNotifier {
   String? _errorMessage;
   String? _loadedUserId;
 
-  List<SavedPhone> get savedPhones => List<SavedPhone>.unmodifiable(_savedPhones);
+  List<SavedPhone> get savedPhones =>
+      List<SavedPhone>.unmodifiable(_savedPhones);
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
@@ -50,18 +49,7 @@ class UserProfileProvider extends ChangeNotifier {
     }
   }
 
-  /// Loads the user's saved phone numbers from local storage.
-  Future<void> loadProfileData() async {
-    _loadedUserId = _authRepository.currentUser?.uid;
-    _savedPhones = await _storageService.loadSavedPhones(_loadedUserId);
-    notifyListeners();
-  }
-
-  /// Signs in a user with [email] and [password].
-  Future<void> signIn({
-    required String email,
-    required String password,
-  }) async {
+  Future<void> signIn({required String email, required String password}) async {
     _setLoading(true);
     try {
       await _authRepository.signIn(email: email, password: password);
@@ -74,11 +62,7 @@ class UserProfileProvider extends ChangeNotifier {
     }
   }
 
-  /// Registers a new user with [email] and [password].
-  Future<void> signUp({
-    required String email,
-    required String password,
-  }) async {
+  Future<void> signUp({required String email, required String password}) async {
     _setLoading(true);
     try {
       await _authRepository.signUp(email: email, password: password);
@@ -91,7 +75,6 @@ class UserProfileProvider extends ChangeNotifier {
     }
   }
 
-  /// Sends a password reset link to [email].
   Future<void> sendPasswordResetEmail({required String email}) async {
     _setLoading(true);
     try {
@@ -104,11 +87,21 @@ class UserProfileProvider extends ChangeNotifier {
     }
   }
 
-  /// Updates the user's [displayName] and [photoUrl].
-  Future<void> updateProfile({
-    String? displayName,
-    String? photoUrl,
-  }) async {
+  Future<void> signOut() async {
+    _setLoading(true);
+    try {
+      await _authRepository.signOut();
+      _loadedUserId = null;
+      notifyListeners();
+    } on AuthException catch (e) {
+      _errorMessage = e.message;
+      rethrow;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  Future<void> updateProfile({String? displayName, String? photoUrl}) async {
     _setLoading(true);
     try {
       await _authRepository.updateProfile(
@@ -124,7 +117,6 @@ class UserProfileProvider extends ChangeNotifier {
     }
   }
 
-  /// Changes the user's password after reauthenticating with [currentPassword].
   Future<void> changePassword({
     required String currentPassword,
     required String newPassword,
@@ -143,26 +135,13 @@ class UserProfileProvider extends ChangeNotifier {
     }
   }
 
-  /// Signs out the current user.
-  Future<void> signOut() async {
-    _setLoading(true);
-    try {
-      await _authRepository.signOut();
-      _loadedUserId = null;
-      notifyListeners();
-    } on AuthException catch (e) {
-      _errorMessage = e.message;
-      rethrow;
-    } finally {
-      _setLoading(false);
-    }
+  Future<void> loadProfileData() async {
+    _loadedUserId = _authRepository.currentUser?.uid;
+    _savedPhones = await _storageService.loadSavedPhones(_loadedUserId);
+    notifyListeners();
   }
 
-  /// Adds a new phone number to the user's profile and saves it locally.
-  Future<void> addPhone({
-    required String number,
-    required String label,
-  }) async {
+  Future<void> addPhone({required String number, required String label}) async {
     final newPhone = SavedPhone(
       id: 'phone_${DateTime.now().millisecondsSinceEpoch}',
       number: number.trim(),
@@ -173,7 +152,6 @@ class UserProfileProvider extends ChangeNotifier {
     await _storageService.saveSavedPhones(_loadedUserId, _savedPhones);
   }
 
-  /// Updates an existing phone number by [id].
   Future<void> updatePhone({
     required String id,
     required String number,
@@ -192,7 +170,6 @@ class UserProfileProvider extends ChangeNotifier {
     await _storageService.saveSavedPhones(_loadedUserId, _savedPhones);
   }
 
-  /// Removes a phone number by [id].
   Future<void> deletePhone(String id) async {
     _savedPhones = _savedPhones.where((phone) => phone.id != id).toList();
     notifyListeners();
@@ -213,4 +190,3 @@ class UserProfileProvider extends ChangeNotifier {
     super.dispose();
   }
 }
-

@@ -65,7 +65,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
           ),
         );
 
-      // Pop back to AuthGate so it transitions to FavoritesScreen.
       Navigator.of(context).popUntil((route) => route.isFirst);
     } on AuthException catch (e) {
       if (!mounted) return;
