@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:nova_poshta_mail_tracker/core/providers/user_profile_provider.dart';
 import 'package:nova_poshta_mail_tracker/core/widgets/app_branding.dart';
@@ -57,7 +58,9 @@ class AccountHeader extends StatelessWidget {
                 icon: CircleAvatar(
                   radius: 16,
                   backgroundColor: const Color(0xFFFFF0F1),
-                  foregroundImage: hasPhoto ? NetworkImage(photoUrl) : null,
+                  foregroundImage: hasPhoto
+                      ? CachedNetworkImageProvider(photoUrl)
+                      : null,
                   onForegroundImageError: hasPhoto ? (_, _) {} : null,
                   child: Text(
                     initials,

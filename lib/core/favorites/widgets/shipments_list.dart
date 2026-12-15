@@ -7,14 +7,18 @@ import 'package:nova_poshta_mail_tracker/data/models/shipment.dart';
 
 class ShipmentsList extends StatelessWidget {
   final List<Shipment> shipments;
+  final bool isLoading;
   final Color mainColor;
   final VoidCallback onFindPressed;
+  final Future<void> Function()? onRefresh;
 
   const ShipmentsList({
     super.key,
     required this.shipments,
+    this.isLoading = false,
     required this.mainColor,
     required this.onFindPressed,
+    this.onRefresh,
   });
 
   String _subtitleText(int count) {
@@ -78,7 +82,9 @@ class ShipmentsList extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           Expanded(
-            child: shipments.isEmpty
+            child: isLoading && shipments.isEmpty
+                ? Center(child: CircularProgressIndicator(color: mainColor))
+                : shipments.isEmpty
                 ? Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -106,27 +112,32 @@ class ShipmentsList extends StatelessWidget {
                       ],
                     ),
                   )
-                : ListView.separated(
-                    itemCount: shipments.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 12),
-                    itemBuilder: (context, index) {
-                      final shipment = shipments[index];
-                      return ShipmentCard(
-                        shipment: shipment,
-                        onTap: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              settings: const RouteSettings(
-                                name: 'shipment_details',
+                : RefreshIndicator(
+                    color: mainColor,
+                    onRefresh: onRefresh ?? () async {},
+                    child: ListView.separated(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      itemCount: shipments.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 12),
+                      itemBuilder: (context, index) {
+                        final shipment = shipments[index];
+                        return ShipmentCard(
+                          shipment: shipment,
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                settings: const RouteSettings(
+                                  name: 'shipment_details',
+                                ),
+                                builder: (_) => ShipmentDetailsScreen(
+                                  shipmentId: shipment.id,
+                                ),
                               ),
-                              builder: (_) => ShipmentDetailsScreen(
-                                shipmentId: shipment.id,
-                              ),
-                            ),
-                          );
-                        },
-                      );
-                    },
+                            );
+                          },
+                        );
+                      },
+                    ),
                   ),
           ),
         ],

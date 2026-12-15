@@ -1,8 +1,16 @@
+import 'dart:io';
+
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:nova_poshta_mail_tracker/core/providers/user_profile_provider.dart';
 import 'package:nova_poshta_mail_tracker/core/text_styles.dart';
 import 'package:nova_poshta_mail_tracker/core/widgets/nova_main_button.dart';
+import 'package:nova_poshta_mail_tracker/data/storage/cloud_storage_repository.dart';
+import 'package:provider/provider.dart';
 
-// Bottom sheet that allows picking a profile photo from predefined HTTPS URLs
+// Bottom sheet for picking a profile photo from gallery/camera (Supabase Storage)
+// or choosing a predefined preset avatar.
 class AvatarPickerSheet extends StatefulWidget {
   final String? currentUrl;
   final Color mainColor;
@@ -13,7 +21,6 @@ class AvatarPickerSheet extends StatefulWidget {
     required this.mainColor,
   });
 
-  // Preset HTTPS avatar URLs.
   static const List<String> presetAvatarUrls = [
     'https://api.dicebear.com/9.x/adventurer/png?seed=Olena&backgroundColor=ffdfbf',
     'https://api.dicebear.com/9.x/adventurer/png?seed=Taras&backgroundColor=b6e3f4',
@@ -30,7 +37,10 @@ class AvatarPickerSheet extends StatefulWidget {
 }
 
 class _AvatarPickerSheetState extends State<AvatarPickerSheet> {
+  final ImagePicker _imagePicker = ImagePicker();
   String? _selectedUrl;
+  bool _isUploading = false;
+  String? _uploadError;
 
   @override
   void initState() {
@@ -38,8 +48,54 @@ class _AvatarPickerSheetState extends State<AvatarPickerSheet> {
     _selectedUrl = widget.currentUrl;
   }
 
+  Future<void> _pickAndUploadImage(ImageSource source) async {
+    if (_isUploading) return;
+
+    try {
+      final XFile? picked = await _imagePicker.pickImage(
+        source: source,
+        maxWidth: 800,
+        maxHeight: 800,
+        imageQuality: 85,
+      );
+      if (picked == null || !mounted) return;
+
+      setState(() {
+        _isUploading = true;
+        _uploadError = null;
+      });
+
+      final uploadedUrl = await context
+          .read<UserProfileProvider>()
+          .uploadAvatar(File(picked.path));
+
+      if (!mounted) return;
+      setState(() {
+        _selectedUrl = uploadedUrl;
+      });
+    } on CloudStorageException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _uploadError = e.message;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _uploadError = 'Не вдалося обрати або завантажити зображення.';
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isUploading = false;
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final hasSelectedUrl = _selectedUrl != null && _selectedUrl!.isNotEmpty;
+
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
       child: Column(
@@ -68,7 +124,7 @@ class _AvatarPickerSheetState extends State<AvatarPickerSheet> {
                   color: Color(0xFF111827),
                 ),
               ),
-              if (_selectedUrl != null && _selectedUrl!.isNotEmpty)
+              if (hasSelectedUrl && !_isUploading)
                 TextButton(
                   onPressed: () {
                     Navigator.of(context).pop('');
@@ -82,33 +138,121 @@ class _AvatarPickerSheetState extends State<AvatarPickerSheet> {
           ),
           const SizedBox(height: 12),
 
-          // Live preview
           Center(
-            child: CircleAvatar(
-              radius: 42,
-              backgroundColor: widget.mainColor,
-              child: CircleAvatar(
-                radius: 39,
-                backgroundColor: const Color(0xFFFFF0F1),
-                foregroundImage:
-                    (_selectedUrl != null && _selectedUrl!.isNotEmpty)
-                        ? NetworkImage(_selectedUrl!)
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                CircleAvatar(
+                  radius: 42,
+                  backgroundColor: widget.mainColor,
+                  child: CircleAvatar(
+                    radius: 39,
+                    backgroundColor: const Color(0xFFFFF0F1),
+                    foregroundImage: hasSelectedUrl
+                        ? CachedNetworkImageProvider(_selectedUrl!)
                         : null,
-                onForegroundImageError:
-                    (_selectedUrl != null && _selectedUrl!.isNotEmpty)
-                        ? (_, _) {}
-                        : null,
-                child: Icon(
-                  Icons.person_outline_rounded,
-                  size: 36,
-                  color: widget.mainColor,
+                    onForegroundImageError: hasSelectedUrl ? (_, _) {} : null,
+                    child: Icon(
+                      Icons.person_outline_rounded,
+                      size: 36,
+                      color: widget.mainColor,
+                    ),
+                  ),
                 ),
-              ),
+                if (_isUploading)
+                  Container(
+                    width: 84,
+                    height: 84,
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.45),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Center(
+                      child: SizedBox(
+                        width: 26,
+                        height: 26,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.6,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
           const SizedBox(height: 16),
 
-          const Text('Оберіть аватар із списку', style: SemiBoldTextStyle()),
+          const Text('Завантажити з пристрою', style: SemiBoldTextStyle()),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _isUploading
+                      ? null
+                      : () => _pickAndUploadImage(ImageSource.gallery),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF111827),
+                    side: const BorderSide(color: Color(0xFFDDE1E7)),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: Icon(
+                    Icons.photo_library_outlined,
+                    size: 18,
+                    color: widget.mainColor,
+                  ),
+                  label: const Text(
+                    'Галерея',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _isUploading
+                      ? null
+                      : () => _pickAndUploadImage(ImageSource.camera),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF111827),
+                    side: const BorderSide(color: Color(0xFFDDE1E7)),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: Icon(
+                    Icons.camera_alt_outlined,
+                    size: 18,
+                    color: widget.mainColor,
+                  ),
+                  label: const Text(
+                    'Камера',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          if (_uploadError != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              _uploadError!,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFFDC2626),
+              ),
+            ),
+          ],
+
+          const SizedBox(height: 18),
+          const Text('Або оберіть готовий аватар', style: SemiBoldTextStyle()),
           const SizedBox(height: 10),
           GridView.builder(
             shrinkWrap: true,
@@ -124,11 +268,14 @@ class _AvatarPickerSheetState extends State<AvatarPickerSheet> {
               final isSelected = _selectedUrl == url;
 
               return GestureDetector(
-                onTap: () {
-                  setState(() {
-                    _selectedUrl = url;
-                  });
-                },
+                onTap: _isUploading
+                    ? null
+                    : () {
+                        setState(() {
+                          _selectedUrl = url;
+                          _uploadError = null;
+                        });
+                      },
                 child: Container(
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
@@ -142,12 +289,9 @@ class _AvatarPickerSheetState extends State<AvatarPickerSheet> {
                   padding: const EdgeInsets.all(2),
                   child: CircleAvatar(
                     backgroundColor: const Color(0xFFF3F4F6),
-                    foregroundImage: NetworkImage(url),
+                    foregroundImage: CachedNetworkImageProvider(url),
                     onForegroundImageError: (_, _) {},
-                    child: const Icon(
-                      Icons.person,
-                      color: Color(0xFF9CA3AF),
-                    ),
+                    child: const Icon(Icons.person, color: Color(0xFF9CA3AF)),
                   ),
                 ),
               );
@@ -156,10 +300,13 @@ class _AvatarPickerSheetState extends State<AvatarPickerSheet> {
 
           const SizedBox(height: 24),
           NovaMainButton(
-            onPressed: () {
-              Navigator.of(context).pop(_selectedUrl ?? '');
-            },
-            text: 'Застосувати фото',
+            onPressed: _isUploading
+                ? null
+                : () {
+                    Navigator.of(context).pop(_selectedUrl ?? '');
+                  },
+            isLoading: _isUploading,
+            text: _isUploading ? 'Завантаження...' : 'Застосувати фото',
             fontSize: 16,
             icon: Icons.check_rounded,
             iconSize: 20,
@@ -170,4 +317,3 @@ class _AvatarPickerSheetState extends State<AvatarPickerSheet> {
     );
   }
 }
-

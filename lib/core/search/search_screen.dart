@@ -8,6 +8,7 @@ import 'package:nova_poshta_mail_tracker/core/widgets/account_bottom_navigation.
 import 'package:nova_poshta_mail_tracker/core/widgets/nova_input.dart';
 import 'package:nova_poshta_mail_tracker/core/widgets/nova_main_button.dart';
 import 'package:nova_poshta_mail_tracker/core/widgets/shipment_status_badge.dart';
+import 'package:nova_poshta_mail_tracker/data/api/nova_poshta_api_repository.dart';
 import 'package:nova_poshta_mail_tracker/data/models/shipment.dart';
 import 'package:provider/provider.dart';
 
@@ -27,6 +28,8 @@ class _SearchScreenState extends State<SearchScreen> {
 
   String? _selectedPhone;
   bool _showManualPhoneInput = false;
+  bool _isSearching = false;
+  bool _isAdding = false;
   Shipment? _foundShipment;
 
   @override
@@ -58,75 +61,112 @@ class _SearchScreenState extends State<SearchScreen> {
     return _selectedPhone;
   }
 
-  void _handleSearch() {
+  Future<void> _handleSearch() async {
+    if (_isSearching) return;
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) {
       return;
     }
 
-    final shipmentsProvider = context.read<ShipmentsProvider>();
-    final result = shipmentsProvider.searchByTtn(
-      ttn: _ttnController.text,
-      phoneNumber: _effectivePhone,
-    );
-
     setState(() {
-      _foundShipment = result;
+      _isSearching = true;
     });
 
-    if (result == null) {
+    try {
+      final shipmentsProvider = context.read<ShipmentsProvider>();
+      final result = await shipmentsProvider.searchByTtn(
+        ttn: _ttnController.text,
+        phoneNumber: _effectivePhone,
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _foundShipment = result;
+      });
+
+      if (result == null) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Відправлення за вказаним номером ТТН не знайдено. '
+                'Введіть активну ТТН Нової пошти або тестові: '
+                '20451001234567, 59001122334455, 20451009876543.',
+              ),
+              backgroundColor: Color(0xFFDC2626),
+            ),
+          );
+      }
+    } on NovaPoshtaApiException catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Відправлення за вказаним номером ТТН не знайдено. '
-              'Спробуйте: 20451001234567, 59001122334455 або 20451009876543.',
-            ),
-            backgroundColor: Color(0xFFDC2626),
+          SnackBar(
+            content: Text(e.message),
+            backgroundColor: const Color(0xFFDC2626),
           ),
         );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSearching = false;
+        });
+      }
     }
   }
 
   Future<void> _handleAddToFavorites() async {
     final shipment = _foundShipment;
-    if (shipment == null) return;
+    if (shipment == null || _isAdding) return;
 
-    final shipmentsProvider = context.read<ShipmentsProvider>();
-    final added = await shipmentsProvider.addToFavorites(shipment);
+    setState(() {
+      _isAdding = true;
+    });
 
-    if (!mounted) return;
+    try {
+      final shipmentsProvider = context.read<ShipmentsProvider>();
+      final added = await shipmentsProvider.addToFavorites(shipment);
 
-    if (!added) {
+      if (!mounted) return;
+
+      if (!added) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Це відправлення з таким самим номером телефону вже є у Вибраному.',
+              ),
+              backgroundColor: Color(0xFFDC2626),
+            ),
+          );
+        return;
+      }
+
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Це відправлення з таким самим номером телефону вже є у Вибраному.',
-            ),
-            backgroundColor: Color(0xFFDC2626),
+          SnackBar(
+            content: Text('Відправлення ${shipment.ttn} додано до Вибраного!'),
+            backgroundColor: const Color(0xFF009B50),
           ),
         );
-      return;
-    }
 
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('Відправлення ${shipment.ttn} додано до Вибраного!'),
-          backgroundColor: const Color(0xFF009B50),
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          settings: const RouteSettings(name: 'favorites'),
+          builder: (_) => const FavoritesScreen(),
         ),
       );
-
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(
-        settings: const RouteSettings(name: 'favorites'),
-        builder: (_) => const FavoritesScreen(),
-      ),
-    );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isAdding = false;
+        });
+      }
+    }
   }
 
   void _handleBack() {
@@ -204,6 +244,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   mainColor: applicationMainColor,
                   keyboardType: TextInputType.number,
                   textInputAction: TextInputAction.search,
+                  enabled: !_isSearching,
                   onFieldSubmitted: (_) => _handleSearch(),
                   validator: Validators.ttn,
                 ),
@@ -220,7 +261,6 @@ class _SearchScreenState extends State<SearchScreen> {
                 ),
                 const SizedBox(height: 8),
 
-                // Saved phone numbers from profile
                 for (int i = 0; i < savedPhones.length; i++) ...[
                   if (i > 0) const SizedBox(height: 8),
                   _SelectablePhoneTile(
@@ -229,6 +269,7 @@ class _SearchScreenState extends State<SearchScreen> {
                         !_showManualPhoneInput &&
                         _selectedPhone == savedPhones[i].number,
                     onTap: () {
+                      if (_isSearching) return;
                       setState(() {
                         _showManualPhoneInput = false;
                         if (_selectedPhone == savedPhones[i].number) {
@@ -243,16 +284,17 @@ class _SearchScreenState extends State<SearchScreen> {
 
                 const SizedBox(height: 10),
 
-                // Manual phone input option
                 InkWell(
-                  onTap: () {
-                    setState(() {
-                      _showManualPhoneInput = !_showManualPhoneInput;
-                      if (_showManualPhoneInput) {
-                        _selectedPhone = null;
-                      }
-                    });
-                  },
+                  onTap: _isSearching
+                      ? null
+                      : () {
+                          setState(() {
+                            _showManualPhoneInput = !_showManualPhoneInput;
+                            if (_showManualPhoneInput) {
+                              _selectedPhone = null;
+                            }
+                          });
+                        },
                   borderRadius: BorderRadius.circular(8),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
@@ -289,6 +331,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     placeholder: '+380 67 000 00 00',
                     mainColor: applicationMainColor,
                     keyboardType: TextInputType.phone,
+                    enabled: !_isSearching,
                     validator: (value) {
                       if (value == null || value.trim().isEmpty) {
                         return null;
@@ -302,6 +345,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
                 NovaMainButton(
                   onPressed: _handleSearch,
+                  isLoading: _isSearching,
                   text: found == null
                       ? 'Знайти посилку'
                       : 'Знайти відправлення',
@@ -312,7 +356,6 @@ class _SearchScreenState extends State<SearchScreen> {
                   color: applicationMainColor,
                 ),
 
-                // Search Result Card
                 if (found != null) ...[
                   const SizedBox(height: 18),
                   Row(
@@ -342,6 +385,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   const SizedBox(height: 14),
                   NovaMainButton(
                     onPressed: _handleAddToFavorites,
+                    isLoading: _isAdding,
                     text: 'Додати до Вибраного',
                     fontSize: 15,
                     height: 50,
@@ -442,6 +486,11 @@ class _SearchResultCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final weightAndValue = [
+      if (shipment.weight.isNotEmpty) shipment.weight,
+      if (shipment.declaredValue.isNotEmpty) shipment.declaredValue,
+    ].join(' · ');
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -452,8 +501,11 @@ class _SearchResultCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
             children: [
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -509,17 +561,19 @@ class _SearchResultCard extends StatelessWidget {
             ),
           ),
 
-          // Extended info shown only when recipient phone is provided (FR9)
-          if (shipment.hasPhoneAccess) ...[
-            const SizedBox(height: 12),
-            _ResultDataRow(label: 'Одержувач', value: shipment.recipientName),
-            const Divider(height: 16, color: Color(0xFFF3F4F6)),
-            _ResultDataRow(label: 'Доставка', value: shipment.deliveryCost),
-            const Divider(height: 16, color: Color(0xFFF3F4F6)),
-            _ResultDataRow(
-              label: 'Вага · вартість',
-              value: '${shipment.weight} · ${shipment.declaredValue}',
-            ),
+          if (shipment.hasExtendedDetails) ...[
+            if (shipment.recipientName.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              _ResultDataRow(label: 'Одержувач', value: shipment.recipientName),
+            ],
+            if (shipment.deliveryCost.isNotEmpty) ...[
+              const Divider(height: 16, color: Color(0xFFF3F4F6)),
+              _ResultDataRow(label: 'Доставка', value: shipment.deliveryCost),
+            ],
+            if (weightAndValue.isNotEmpty) ...[
+              const Divider(height: 16, color: Color(0xFFF3F4F6)),
+              _ResultDataRow(label: 'Вага · вартість', value: weightAndValue),
+            ],
           ],
         ],
       ),
@@ -545,16 +599,19 @@ class _ResultDataRow extends StatelessWidget {
             color: Color(0xFF6B7280),
           ),
         ),
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w800,
-            color: Color(0xFF111827),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF111827),
+            ),
           ),
         ),
       ],
     );
   }
 }
-

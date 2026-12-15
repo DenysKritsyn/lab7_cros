@@ -35,15 +35,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   @override
   void initState() {
     super.initState();
-    final repo = AuthRepository.instance;
-    final user = repo.currentUser;
-    _nameController = TextEditingController(
-      text: user?.displayName?.trim().isNotEmpty == true
-          ? user!.displayName!
-          : repo.displayName,
-    );
-    _emailController = TextEditingController(text: repo.email);
-    _selectedPhotoUrl = repo.photoUrl;
+    final profileProvider = context.read<UserProfileProvider>();
+    _nameController = TextEditingController(text: profileProvider.displayName);
+    _emailController = TextEditingController(text: profileProvider.email);
+    _selectedPhotoUrl = profileProvider.photoUrl;
   }
 
   @override

@@ -109,13 +109,19 @@ class ShipmentDetailsScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 onSelected: (value) {
-                  if (value == 'note') {
+                  if (value == 'refresh') {
+                    context.read<ShipmentsProvider>().refreshStatuses();
+                  } else if (value == 'note') {
                     _openEditNote(context, shipment);
                   } else if (value == 'delete') {
                     _confirmAndDelete(context, shipment);
                   }
                 },
                 itemBuilder: (_) => const [
+                  PopupMenuItem<String>(
+                    value: 'refresh',
+                    child: Text('Оновити статус'),
+                  ),
                   PopupMenuItem<String>(
                     value: 'note',
                     child: Text('Редагувати нотатку'),
@@ -245,8 +251,8 @@ class ShipmentDetailsScreen extends StatelessWidget {
 
                   const SizedBox(height: 14),
 
-                  // Detailed shipment info (FR12: hidden if no phone number linked)
-                  if (shipment.hasPhoneAccess) ...[
+                  // Detailed shipment info (FR12: hide unavailable fields)
+                  if (shipment.hasExtendedDetails) ...[
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 16,
@@ -259,29 +265,42 @@ class ShipmentDetailsScreen extends StatelessWidget {
                       ),
                       child: Column(
                         children: [
-                          _DetailInfoRow(
-                            icon: Icons.receipt_long_outlined,
-                            label: 'Вартість доставки',
-                            value: shipment.deliveryCost,
-                          ),
-                          const Divider(height: 1, color: Color(0xFFF3F4F6)),
-                          _DetailInfoRow(
-                            icon: Icons.verified_user_outlined,
-                            label: 'Оголошена\nвартість',
-                            value: shipment.declaredValue,
-                          ),
-                          const Divider(height: 1, color: Color(0xFFF3F4F6)),
-                          _DetailInfoRow(
-                            icon: Icons.person_outline_rounded,
-                            label: 'Одержувач',
-                            value: shipment.recipientName,
-                          ),
-                          const Divider(height: 1, color: Color(0xFFF3F4F6)),
-                          _DetailInfoRow(
-                            icon: Icons.shopping_bag_outlined,
-                            label: 'Вага',
-                            value: shipment.weight,
-                          ),
+                          if (shipment.deliveryCost.isNotEmpty)
+                            _DetailInfoRow(
+                              icon: Icons.receipt_long_outlined,
+                              label: 'Вартість доставки',
+                              value: shipment.deliveryCost,
+                            ),
+                          if (shipment.deliveryCost.isNotEmpty &&
+                              (shipment.declaredValue.isNotEmpty ||
+                                  shipment.recipientName.isNotEmpty ||
+                                  shipment.weight.isNotEmpty))
+                            const Divider(height: 1, color: Color(0xFFF3F4F6)),
+                          if (shipment.declaredValue.isNotEmpty)
+                            _DetailInfoRow(
+                              icon: Icons.verified_user_outlined,
+                              label: 'Оголошена\nвартість',
+                              value: shipment.declaredValue,
+                            ),
+                          if (shipment.declaredValue.isNotEmpty &&
+                              (shipment.recipientName.isNotEmpty ||
+                                  shipment.weight.isNotEmpty))
+                            const Divider(height: 1, color: Color(0xFFF3F4F6)),
+                          if (shipment.recipientName.isNotEmpty)
+                            _DetailInfoRow(
+                              icon: Icons.person_outline_rounded,
+                              label: 'Одержувач',
+                              value: shipment.recipientName,
+                            ),
+                          if (shipment.recipientName.isNotEmpty &&
+                              shipment.weight.isNotEmpty)
+                            const Divider(height: 1, color: Color(0xFFF3F4F6)),
+                          if (shipment.weight.isNotEmpty)
+                            _DetailInfoRow(
+                              icon: Icons.shopping_bag_outlined,
+                              label: 'Вага',
+                              value: shipment.weight,
+                            ),
                         ],
                       ),
                     ),

@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 class ProfilePhoto extends StatelessWidget {
@@ -38,7 +39,9 @@ class ProfilePhoto extends StatelessWidget {
                 child: CircleAvatar(
                   radius: innerRadius,
                   backgroundColor: const Color(0xFFFFF0F1),
-                  foregroundImage: hasImage ? NetworkImage(imageUrl!) : null,
+                  foregroundImage: hasImage
+                      ? CachedNetworkImageProvider(imageUrl!)
+                      : null,
                   onForegroundImageError: hasImage ? (_, _) {} : null,
                   child: icon != null
                       ? Icon(icon, size: size * 0.4, color: mainColor)

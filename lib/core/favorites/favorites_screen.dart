@@ -39,7 +39,9 @@ class FavoritesScreen extends StatelessWidget {
                 builder: (context, shipmentsProvider, _) {
                   return ShipmentsList(
                     shipments: shipmentsProvider.favoriteShipments,
+                    isLoading: shipmentsProvider.isLoading,
                     mainColor: applicationMainColor,
+                    onRefresh: shipmentsProvider.refreshStatuses,
                     onFindPressed: () {
                       Navigator.of(context).pushReplacement(
                         MaterialPageRoute<void>(

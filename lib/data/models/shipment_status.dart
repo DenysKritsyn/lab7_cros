@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Shipment statuses defined in Appendix A (Додаток "А") of Lab 2 specification.
+/// Shipment statuses
 enum ShipmentStatusType {
   pendingDispatch, // 1 — Очікує відправлення
   deleted, // 2 — Видалено

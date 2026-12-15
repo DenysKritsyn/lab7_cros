@@ -7,6 +7,10 @@ import 'package:flutter/material.dart';
 import 'package:nova_poshta_mail_tracker/core/auth_gate.dart';
 import 'package:nova_poshta_mail_tracker/core/providers/shipments_provider.dart';
 import 'package:nova_poshta_mail_tracker/core/providers/user_profile_provider.dart';
+import 'package:nova_poshta_mail_tracker/data/api/nova_poshta_api_repository.dart';
+import 'package:nova_poshta_mail_tracker/data/repositories/shipments_repository.dart';
+import 'package:nova_poshta_mail_tracker/data/repositories/user_profile_repository.dart';
+import 'package:nova_poshta_mail_tracker/data/storage/cloud_storage_repository.dart';
 import 'package:nova_poshta_mail_tracker/firebase_options.dart';
 import 'package:provider/provider.dart';
 
@@ -37,11 +41,29 @@ class MainApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
+        Provider<UserProfileRepository>(
+          create: (_) => FirestoreUserProfileRepository(),
+        ),
+        Provider<ShipmentsRepository>(
+          create: (_) => FirestoreShipmentsRepository(),
+        ),
+        Provider<CloudStorageRepository>(
+          create: (_) => SupabaseStorageRepository(),
+        ),
+        Provider<NovaPoshtaApiRepository>(
+          create: (_) => DioNovaPoshtaApiRepository(),
+        ),
         ChangeNotifierProvider<UserProfileProvider>(
-          create: (_) => UserProfileProvider(),
+          create: (context) => UserProfileProvider(
+            profileRepository: context.read<UserProfileRepository>(),
+            cloudStorageRepository: context.read<CloudStorageRepository>(),
+          ),
         ),
         ChangeNotifierProvider<ShipmentsProvider>(
-          create: (_) => ShipmentsProvider(),
+          create: (context) => ShipmentsProvider(
+            shipmentsRepository: context.read<ShipmentsRepository>(),
+            apiRepository: context.read<NovaPoshtaApiRepository>(),
+          ),
         ),
       ],
       child: MaterialApp(

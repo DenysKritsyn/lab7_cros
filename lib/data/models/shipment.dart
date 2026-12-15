@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:nova_poshta_mail_tracker/data/models/shipment_status.dart';
 
 class Shipment {
@@ -15,6 +16,8 @@ class Shipment {
   final String weight;
   final String? linkedPhone;
   final String note;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
 
   const Shipment({
     required this.id,
@@ -31,6 +34,8 @@ class Shipment {
     required this.weight,
     this.linkedPhone,
     this.note = '',
+    this.createdAt,
+    this.updatedAt,
   });
 
   ShipmentStatusVisuals get statusVisuals =>
@@ -38,6 +43,13 @@ class Shipment {
 
   bool get hasPhoneAccess =>
       linkedPhone != null && linkedPhone!.trim().isNotEmpty;
+
+  bool get hasExtendedDetails =>
+      hasPhoneAccess &&
+      (recipientName.trim().isNotEmpty ||
+          deliveryCost.trim().isNotEmpty ||
+          declaredValue.trim().isNotEmpty ||
+          weight.trim().isNotEmpty);
 
   Shipment copyWith({
     String? id,
@@ -55,6 +67,8 @@ class Shipment {
     String? linkedPhone,
     bool clearLinkedPhone = false,
     String? note,
+    DateTime? createdAt,
+    DateTime? updatedAt,
   }) {
     return Shipment(
       id: id ?? this.id,
@@ -71,6 +85,8 @@ class Shipment {
       weight: weight ?? this.weight,
       linkedPhone: clearLinkedPhone ? null : (linkedPhone ?? this.linkedPhone),
       note: note ?? this.note,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
     );
   }
 
@@ -89,9 +105,13 @@ class Shipment {
     'weight': weight,
     'linkedPhone': linkedPhone,
     'note': note,
+    if (createdAt != null) 'createdAt': createdAt!.toIso8601String(),
+    if (updatedAt != null) 'updatedAt': updatedAt!.toIso8601String(),
   };
 
   factory Shipment.fromJson(Map<String, dynamic> json) {
+    final rawCreatedAt = json['createdAt'] as String?;
+    final rawUpdatedAt = json['updatedAt'] as String?;
     return Shipment(
       id: json['id'] as String? ?? '',
       ttn: json['ttn'] as String? ?? '',
@@ -107,10 +127,63 @@ class Shipment {
       weight: json['weight'] as String? ?? '',
       linkedPhone: json['linkedPhone'] as String?,
       note: json['note'] as String? ?? '',
+      createdAt: rawCreatedAt != null ? DateTime.tryParse(rawCreatedAt) : null,
+      updatedAt: rawUpdatedAt != null ? DateTime.tryParse(rawUpdatedAt) : null,
     );
   }
 
-  /// Initial favorite shipments displayed on the main screen (matching Figma).
+  Map<String, dynamic> toFirestore() => {
+    'ttn': ttn,
+    'statusCode': statusCode,
+    'shortRouteStatus': shortRouteStatus,
+    'destinationShort': destinationShort,
+    'destinationFull': destinationFull,
+    'expectedDateShort': expectedDateShort,
+    'expectedArrivalFull': expectedArrivalFull,
+    'recipientName': recipientName,
+    'deliveryCost': deliveryCost,
+    'declaredValue': declaredValue,
+    'weight': weight,
+    'linkedPhone': linkedPhone,
+    'note': note,
+    'createdAt': createdAt != null
+        ? Timestamp.fromDate(createdAt!)
+        : FieldValue.serverTimestamp(),
+    'updatedAt': FieldValue.serverTimestamp(),
+  };
+
+  factory Shipment.fromFirestore(
+    DocumentSnapshot<Map<String, dynamic>> doc,
+  ) {
+    final data = doc.data() ?? const <String, dynamic>{};
+    final createdTs = data['createdAt'];
+    final updatedTs = data['updatedAt'];
+    final rawStatusCode = data['statusCode'];
+    final parsedStatusCode = rawStatusCode is int
+        ? rawStatusCode
+        : int.tryParse(rawStatusCode?.toString() ?? '') ?? 5;
+
+    return Shipment(
+      id: doc.id,
+      ttn: data['ttn'] as String? ?? '',
+      statusCode: parsedStatusCode,
+      shortRouteStatus: data['shortRouteStatus'] as String? ?? '',
+      destinationShort: data['destinationShort'] as String? ?? '',
+      destinationFull: data['destinationFull'] as String? ?? '',
+      expectedDateShort: data['expectedDateShort'] as String? ?? '',
+      expectedArrivalFull: data['expectedArrivalFull'] as String? ?? '',
+      recipientName: data['recipientName'] as String? ?? '',
+      deliveryCost: data['deliveryCost'] as String? ?? '',
+      declaredValue: data['declaredValue'] as String? ?? '',
+      weight: data['weight'] as String? ?? '',
+      linkedPhone: data['linkedPhone'] as String?,
+      note: data['note'] as String? ?? '',
+      createdAt: createdTs is Timestamp ? createdTs.toDate() : null,
+      updatedAt: updatedTs is Timestamp ? updatedTs.toDate() : null,
+    );
+  }
+
+  // Initial favorite shipments used for first-time seeding or demo fallback.
   static const List<Shipment> defaultFavoriteShipments = [
     Shipment(
       id: 'fav_20451001234567_+380673124890',
@@ -146,7 +219,7 @@ class Shipment {
     ),
   ];
 
-  /// Hardcoded catalog of Nova Poshta shipments available for search (Task 2).
+  // Demo fallback catalog when a test TTN is not active in live Nova Poshta API.
   static const List<Shipment> hardcodedCatalog = [
     Shipment(
       id: 'cat_20451001234567',
@@ -220,4 +293,3 @@ class Shipment {
     ),
   ];
 }
-
