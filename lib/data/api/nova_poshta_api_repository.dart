@@ -21,8 +21,11 @@ abstract class NovaPoshtaApiRepository {
 
 // Dio-based implementation for Nova Poshta API v2.0 (TrackingDocument).
 class DioNovaPoshtaApiRepository implements NovaPoshtaApiRepository {
-  DioNovaPoshtaApiRepository({Dio? dio, this.apiKey = ''})
-    : _dio =
+  DioNovaPoshtaApiRepository({
+    Dio? dio,
+    this.apiKey = '',
+    this.enableLogging = true,
+  }) : _dio =
           dio ??
           Dio(
             BaseOptions(
@@ -35,26 +38,29 @@ class DioNovaPoshtaApiRepository implements NovaPoshtaApiRepository {
               },
             ),
           ) {
-    _dio.interceptors.add(
-      InterceptorsWrapper(
-        onRequest: (options, handler) {
-          debugPrint('[NovaPoshtaAPI] POST ${options.uri}');
-          handler.next(options);
-        },
-        onResponse: (response, handler) {
-          debugPrint('[NovaPoshtaAPI] Response ${response.statusCode}');
-          handler.next(response);
-        },
-        onError: (DioException error, handler) {
-          debugPrint('[NovaPoshtaAPI] Error: ${error.message}');
-          handler.next(error);
-        },
-      ),
-    );
+    if (enableLogging) {
+      _dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            debugPrint('[NovaPoshtaAPI] POST ${options.uri}');
+            handler.next(options);
+          },
+          onResponse: (response, handler) {
+            debugPrint('[NovaPoshtaAPI] Response ${response.statusCode}');
+            handler.next(response);
+          },
+          onError: (DioException error, handler) {
+            debugPrint('[NovaPoshtaAPI] Error: ${error.message}');
+            handler.next(error);
+          },
+        ),
+      );
+    }
   }
 
   final Dio _dio;
   final String apiKey;
+  final bool enableLogging;
 
   @override
   Future<Shipment?> trackShipment({
