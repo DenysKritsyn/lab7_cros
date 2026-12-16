@@ -37,6 +37,7 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.44.8'
           channel: 'stable'
           cache: true
 
@@ -62,7 +63,7 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: wzieba/Firebase-Distribution-Github-Action@v1
         with:
-          appId: 1:7423455245:android:33859a5fee047e67a92544
+          appId: ${{ (inputs.flavor == 'dev') && '1:7423455245:android:f8355db677fc21b1a92544' || '1:7423455245:android:d31caa80d0b24a96a92544' }}
           serviceCredentialsFileContent: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           file: build/app/outputs/flutter-apk/app-${{ inputs.flavor || 'prod' }}-release.apk
           releaseNotes: "Build (${{ inputs.flavor || 'prod' }}) from commit ${{ github.sha }}"
