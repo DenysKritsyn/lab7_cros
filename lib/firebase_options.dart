@@ -52,9 +52,32 @@ class DefaultFirebaseOptions {
     }
   }
 
-  static const FirebaseOptions android = FirebaseOptions(
+  static FirebaseOptions currentPlatformFor({bool isDev = false}) {
+    if (kIsWeb) {
+      throw UnsupportedError(
+        'DefaultFirebaseOptions have not been configured for web - '
+        'you can reconfigure this by running the FlutterFire CLI again.',
+      );
+    }
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      return isDev ? androidDev : androidProd;
+    }
+    return currentPlatform;
+  }
+
+  static const FirebaseOptions android = androidProd;
+
+  static const FirebaseOptions androidProd = FirebaseOptions(
     apiKey: 'AIzaSyB37thZU7S5kz16QI51yYlNuscqIoI2-Po',
-    appId: '1:7423455245:android:33859a5fee047e67a92544',
+    appId: '1:7423455245:android:d31caa80d0b24a96a92544',
+    messagingSenderId: '7423455245',
+    projectId: 'nova-poshta-tracker',
+    storageBucket: 'nova-poshta-tracker.firebasestorage.app',
+  );
+
+  static const FirebaseOptions androidDev = FirebaseOptions(
+    apiKey: 'AIzaSyB37thZU7S5kz16QI51yYlNuscqIoI2-Po',
+    appId: '1:7423455245:android:f8355db677fc21b1a92544',
     messagingSenderId: '7423455245',
     projectId: 'nova-poshta-tracker',
     storageBucket: 'nova-poshta-tracker.firebasestorage.app',

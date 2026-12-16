@@ -18,8 +18,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    buildFeatures {
+        resValues = true
+    }
+
     defaultConfig {
-        applicationId = "com.example.nova_poshta_mail_tracker"
+        applicationId = "com.example.nova_poshta_mail_tracker.lab7"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
@@ -31,12 +35,13 @@ android {
     productFlavors {
         create("dev") {
             dimension = "environment"
+            applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
             resValue("string", "app_name", "Трекер НП DEV")
         }
         create("prod") {
             dimension = "environment"
-            resValue("string", "app_name", "Трекер НП")
+            resValue("string", "app_name", "Трекер НП 7")
         }
     }
 
@@ -45,6 +50,8 @@ android {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 }

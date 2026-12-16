@@ -23,7 +23,9 @@ Future<void> main() async {
 Future<void> runTrackerApp(AppConfig config) async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatformFor(isDev: config.isDev),
+  );
 
   await FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(
     config.enableCrashlytics,

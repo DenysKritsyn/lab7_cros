@@ -23,6 +23,44 @@
           "other_platform_oauth_client": []
         }
       }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:7423455245:android:d31caa80d0b24a96a92544",
+        "android_client_info": {
+          "package_name": "com.example.nova_poshta_mail_tracker.lab7"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB37thZU7S5kz16QI51yYlNuscqIoI2-Po"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:7423455245:android:f8355db677fc21b1a92544",
+        "android_client_info": {
+          "package_name": "com.example.nova_poshta_mail_tracker.lab7.dev"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB37thZU7S5kz16QI51yYlNuscqIoI2-Po"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
     }
   ],
   "configuration_version": "1"
